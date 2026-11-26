@@ -1,0 +1,1324 @@
+
+if not LPH_OBFUSCATED then
+	LPH_NO_VIRTUALIZE = function(callback)
+	return callback
+	end
+	end
+
+	;LPH_NO_VIRTUALIZE(function()
+
+	do
+	local scriptEnv = _G
+	pcall(function()
+	if type(getfenv) == "function" then scriptEnv = getfenv(0) end
+	end)
+	local sharedEnv = scriptEnv
+	pcall(function()
+	if type(getgenv) == "function" then sharedEnv = getgenv() end
+	end)
+	if type(scriptEnv) ~= "table" then scriptEnv = _G end
+	if type(sharedEnv) ~= "table" then sharedEnv = scriptEnv end
+
+	local hiddenSetter = rawget(scriptEnv, "sethiddenproperty")
+	or rawget(sharedEnv, "sethiddenproperty")
+	or rawget(scriptEnv, "set_hidden_property")
+	or rawget(sharedEnv, "set_hidden_property")
+	or rawget(scriptEnv, "sethiddenprop")
+	or rawget(sharedEnv, "sethiddenprop")
+	local synApi = rawget(scriptEnv, "syn") or rawget(sharedEnv, "syn")
+	if type(hiddenSetter) ~= "function" and type(synApi) == "table" then
+	hiddenSetter = rawget(synApi, "sethiddenproperty") or rawget(synApi, "set_hidden_property")
+	end
+	if type(hiddenSetter) == "function" then
+	pcall(function() rawset(scriptEnv, "sethiddenproperty", hiddenSetter) end)
+	pcall(function() rawset(sharedEnv, "sethiddenproperty", hiddenSetter) end)
+	end
+
+	local fpsCapSetter = rawget(scriptEnv, "setfpscap")
+	or rawget(sharedEnv, "setfpscap")
+	or rawget(scriptEnv, "set_fps_cap")
+	or rawget(sharedEnv, "set_fps_cap")
+	or rawget(scriptEnv, "setfpslimit")
+	or rawget(sharedEnv, "setfpslimit")
+	if type(fpsCapSetter) ~= "function" and type(synApi) == "table" then
+	fpsCapSetter = rawget(synApi, "setfpscap") or rawget(synApi, "set_fps_cap")
+	end
+	if type(fpsCapSetter) == "function" then pcall(fpsCapSetter, 9999) end
+	end
+
+	local Players, UserInputService, TweenService, RunService, ReplicatedStorage,
+	Lighting, HttpService, Player, isMobile = (function()
+	local players = game:GetService("Players")
+	local input = game:GetService("UserInputService")
+
+	local mobile = input.TouchEnabled
+	pcall(function()
+	local platform = input:GetPlatform()
+	mobile = input.TouchEnabled and (
+	platform == Enum.Platform.Android
+	or platform == Enum.Platform.IOS
+	or not input.MouseEnabled
+	)
+	end)
+
+	return players,
+	input,
+	game:GetService("TweenService"),
+	game:GetService("RunService"),
+	game:GetService("ReplicatedStorage"),
+	game:GetService("Lighting"),
+	game:GetService("HttpService"),
+	players.LocalPlayer,
+	mobile
+	end)()
+
+	-- Same layout/sizes on mobile as on PC (only the menu panel keeps a mobile shape)
+	_G.__CrystalRealMobile = isMobile
+	isMobile = false
+
+	local executorName = "unknown"
+	do
+	local executorEnv = _G
+	pcall(function()
+	if type(getgenv) == "function" then executorEnv = getgenv() end
+	end)
+	if type(executorEnv) ~= "table" then executorEnv = _G end
+	local identify = rawget(executorEnv, "identifyexecutor")
+	or rawget(executorEnv, "getexecutorname")
+	or (type(_G) == "table" and (rawget(_G, "identifyexecutor") or rawget(_G, "getexecutorname")))
+	if type(identify) == "function" then
+	pcall(function()
+	local name = identify()
+	if name ~= nil then executorName = tostring(name) end
+	end)
+	end
+	end
+	local waveSafeMode = string.find(string.lower(executorName), "wave", 1, true) ~= nil
+	_G.__CrystalWaveSafeMode = waveSafeMode
+
+	do
+	local guiRootNames = {
+	"Eclipse_Panel", "EclipseHub", "CRYSTAL_Panel", "Sound_Panel", "DashEffectGui",
+	"CrystalAutoGrabBar", "SoundAutoGrabBar",
+	"CrystalLaggerGUI", "SoundLaggerGUI", "SoundAntiLosePanel", "AntiLoseUI", "K9RS", "hyejuSpeedBypass",
+	"CrystalMobileUI", "SoundMobileUI",
+	"CrystalEnemyWidget", "SoundEnemyWidget",
+	"SoundDuelsIntro",
+	}
+
+	pcall(function()
+	local oldLagger = _G.CrystalLagger
+	if oldLagger then
+	if oldLagger.Stop then
+	oldLagger.Stop()
+	else
+	if oldLagger.SetEnabled then oldLagger.SetEnabled(false) end
+	if oldLagger.SetLowEndEnabled then oldLagger.SetLowEndEnabled(false) end
+	end
+	end
+	end)
+	_G.CrystalLagger = nil
+	_G.__openLaggerGUI = nil
+	_G._SoundLaggerGUILoaded = nil
+	_G.__bypassFrame = nil
+	if _G.__CRYSTAL_STATE then
+	_G.__CRYSTAL_STATE.alive = false
+	pcall(function()
+	for _, stopper in ipairs(_G.__CRYSTAL_STATE.stoppers or {}) do pcall(stopper) end
+	for _, conn in ipairs(_G.__CRYSTAL_STATE.conns or {}) do pcall(function() conn:Disconnect() end) end
+	end)
+	end
+	_G.__CRYSTAL_STATE = nil
+	_G.__CrystalTrackConn = nil
+	_G.__CrystalTrackStopper = nil
+	_G.__SoundDuelsIntroPlayed = nil
+
+	pcall(function()
+	if _G.__speedBoostConn then _G.__speedBoostConn:Disconnect(); _G.__speedBoostConn = nil end
+	end)
+	pcall(function() if _G.__stopSpeedBoost then _G.__stopSpeedBoost() end end)
+
+	pcall(function()
+	game:GetService("NetworkClient"):SetOutgoingKBPSLimit(math.huge)
+	end)
+
+	pcall(function()
+	local coreGui = game:GetService("CoreGui")
+	for _, container in ipairs({ coreGui, Player.PlayerGui }) do
+	for _, name in ipairs(guiRootNames) do
+	while true do
+	local found = container:FindFirstChild(name)
+	if not found then break end
+	found:Destroy()
+	end
+	end
+	end
+	end)
+
+	pcall(function()
+	for _, plr in ipairs(Players:GetPlayers()) do
+	local ch = plr.Character
+	if ch then
+	for _, part in ipairs(ch:GetChildren()) do
+	for _, child in ipairs(part:GetChildren()) do
+	if child.Name == "GreenDuelsBB" or child.Name == "Green22sBB" or child.Name == "22sSpeedBill" or child.Name == "22sHubOverhead"
+	or child.Name == "CrystalSpeedBill" or child.Name == "SoundSpeedBill"
+	or child.Name == "CrystalHubOverhead" or child.Name == "SoundHubOverhead"
+	or child.Name == "CrystalTPBatMarkerBodyLock" or child.Name == "CrystalTPBatMarkerAttachment" then
+	child:Destroy()
+	end
+	end
+	end
+	end
+	end
+	end)
+
+	_G.__CRYSTAL_STATE = { conns = {}, stoppers = {}, alive = true }
+	_G.__CrystalTrackConn = function(conn)
+	if conn then table.insert(_G.__CRYSTAL_STATE.conns, conn) end
+	return conn
+	end
+	_G.__CrystalTrackStopper = function(fn)
+	if fn then table.insert(_G.__CRYSTAL_STATE.stoppers, fn) end
+	end
+	_G.__CrystalResetHooks = {}
+	_G.__CrystalOnNewInstance = function(fn)
+	if fn then table.insert(_G.__CrystalResetHooks, fn) end
+	end
+	end
+
+	local crystalRuntimeState = _G.__CRYSTAL_STATE
+
+	-- Shared Sound intro / menu / auto-steal artwork
+	local Sound_INTRO_IMAGE = "rbxassetid://100534832091396"
+	_G["_SoundHub_UI_ColorTheme"] = "purple"
+	_G.__CrystalSoundIntroImage = Sound_INTRO_IMAGE
+	_G.__SoundAccentColor = function()
+		local ct = "purple"
+		if _G.__CrystalHalloweenMode == true then return Color3.fromRGB(255, 126, 26) end
+		if ct == "azure" then return Color3.fromRGB(80, 170, 255) end
+		if ct == "green" then return Color3.fromRGB(70, 210, 110) end
+		return Color3.fromRGB(168, 85, 247)
+	end
+	_G.__CrystalAutoGrabV2ImageId = Sound_INTRO_IMAGE
+
+	-- Intro fully disabled: no slideshow, intro GUI, or intro music.
+	_G.__SoundIntroSongs = {}
+	_G.__SoundDuelsIntroPlayed = true
+	_G.__CrystalIntroSound = nil
+	_G.__CrystalIntroGui = nil
+	_G.__CrystalSkipIntro = function()
+		_G.__SoundDuelsIntroPlayed = true
+		if _G.__CrystalIntroSound then pcall(function() _G.__CrystalIntroSound:Stop(); _G.__CrystalIntroSound:Destroy() end) end
+		_G.__CrystalIntroSound = nil
+		if _G.__CrystalIntroGui then pcall(function() _G.__CrystalIntroGui:Destroy() end) end
+		_G.__CrystalIntroGui = nil
+	end
+
+	do
+	local traversalJobs = {}
+	local traversalConnection = nil
+	local function ensureTraversalRunner()
+	if traversalConnection then return end
+	traversalConnection = RunService.Heartbeat:Connect(function()
+	local deadline = os.clock() + 0.0008
+	local processedCount = 0
+	while traversalJobs[1] and processedCount < 140 and os.clock() < deadline do
+	local job = traversalJobs[1]
+	if job.cancelled or (job.continue and not job.continue()) then
+	table.remove(traversalJobs, 1)
+	else
+	local object = job.pending[#job.pending]
+	if not object then
+	table.remove(traversalJobs, 1)
+	else
+	job.pending[#job.pending] = nil
+	pcall(job.apply, object)
+	processedCount = processedCount + 1
+	local ok, children = pcall(function() return object:GetChildren() end)
+	if ok then
+	for _, child in ipairs(children) do job.pending[#job.pending + 1] = child end
+	end
+
+	if traversalJobs[2] then
+	table.remove(traversalJobs, 1)
+	traversalJobs[#traversalJobs + 1] = job
+	end
+	end
+	end
+	end
+	if not traversalJobs[1] then
+	traversalConnection:Disconnect()
+	traversalConnection = nil
+	end
+	end)
+	_G.__CrystalTrackConn(traversalConnection)
+	end
+	_G.__CrystalWalkDescendantsBatched = function(roots, apply, shouldContinue)
+	local job = { pending = {}, apply = apply, continue = shouldContinue, cancelled = false }
+	if typeof(roots) == "Instance" then roots = { roots } end
+	for _, root in ipairs(roots or {}) do
+	if root then
+	local ok, children = pcall(function() return root:GetChildren() end)
+	if ok then for _, child in ipairs(children) do job.pending[#job.pending + 1] = child end end
+	end
+	end
+	traversalJobs[#traversalJobs + 1] = job
+	ensureTraversalRunner()
+	return function() job.cancelled = true end
+	end
+	_G.__CrystalTrackStopper(function()
+	for _, job in ipairs(traversalJobs) do job.cancelled = true end
+	traversalJobs = {}
+	if traversalConnection then traversalConnection:Disconnect(); traversalConnection = nil end
+	end)
+	end
+	local CONFIG_FILE = "SoundHub_UI_Config.txt"
+
+	do
+
+	local antiDieEnabled = false
+	local antiDieStopped = false
+	_G.__CrystalAntiDieGuiEnabled = nil
+	local antiDieCharConns = {}
+	local antiDieCharAddedConn = nil
+
+	local function clearCharEntry(char, restore)
+	local entry = antiDieCharConns[char]
+	if entry then
+	if entry.healthConn then pcall(function() entry.healthConn:Disconnect() end) end
+	if entry.diedConn then pcall(function() entry.diedConn:Disconnect() end) end
+	if entry.cleanupConn then pcall(function() entry.cleanupConn:Disconnect() end) end
+	antiDieCharConns[char] = nil
+	end
+	if restore and char and char.Parent then
+	pcall(function()
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if hum then
+	hum.BreakJointsOnDeath = true
+	hum:SetStateEnabled(Enum.HumanoidStateType.Dead, true)
+	end
+	end)
+	end
+	end
+
+	local function applyAntiDieToCharacter(char)
+	if not char or not char.Parent then return end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if not hum then return end
+
+	clearCharEntry(char, false)
+
+	hum.BreakJointsOnDeath = false
+	hum:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
+
+	local entry = { humanoid = hum }
+	entry.healthConn = hum:GetPropertyChangedSignal("Health"):Connect(function()
+	if antiDieEnabled and antiDieCharConns[char] == entry and hum.Health <= 0 then
+	hum.Health = hum.MaxHealth
+	end
+	end)
+
+	entry.diedConn = hum.Died:Connect(function()
+	task.defer(function()
+	if antiDieEnabled and antiDieCharConns[char] == entry and hum and hum.Parent then
+	hum.BreakJointsOnDeath = false
+	hum:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
+	hum.Health = hum.MaxHealth
+	end
+	end)
+	end)
+
+	entry.cleanupConn = char.AncestryChanged:Connect(function()
+	if not char.Parent then
+	clearCharEntry(char, false)
+	end
+	end)
+
+	antiDieCharConns[char] = entry
+	end
+
+	local function setAntiDieEnabled(enabled)
+	enabled = enabled == true
+	if enabled == antiDieEnabled then return end
+	antiDieEnabled = enabled
+	if enabled then
+	if not antiDieCharAddedConn then
+	antiDieCharAddedConn = Player.CharacterAdded:Connect(function(char)
+	task.wait(0.2)
+	if antiDieEnabled and char and char.Parent then
+	applyAntiDieToCharacter(char)
+	end
+	end)
+	end
+	local char = Player.Character
+	if char and char.Parent and not antiDieCharConns[char] then
+	applyAntiDieToCharacter(char)
+	end
+	else
+	for char in pairs(antiDieCharConns) do
+	clearCharEntry(char, true)
+	end
+	end
+	end
+
+	local antiDieSources = { toggle = false, autobat = false }
+	local function refreshAntiDie()
+	if antiDieStopped then return end
+	local manual = antiDieSources.toggle
+	if _G.__CrystalAntiDieGuiEnabled then manual = _G.__CrystalAntiDieGuiEnabled() == true end
+	setAntiDieEnabled(manual or antiDieSources.autobat)
+	end
+
+	_G.__CrystalAntiDieSource = function(source, enabled)
+	if antiDieStopped or antiDieSources[source] == nil then return end
+	antiDieSources[source] = enabled == true
+	refreshAntiDie()
+	end
+
+	_G.__CrystalAntiDieSet = function(enabled)
+	_G.__CrystalAntiDieSource("autobat", enabled)
+	end
+
+	_G.__CrystalAntiDieIsEnabled = function() return antiDieEnabled end
+
+	_G.__CrystalTrackStopper(function()
+	antiDieStopped = true
+	antiDieSources.toggle = false
+	antiDieSources.autobat = false
+	setAntiDieEnabled(false)
+	end)
+	local antiDieCharAddedTracked = false
+	local _antiDieOrigSet = setAntiDieEnabled
+	setAntiDieEnabled = function(enabled)
+	_antiDieOrigSet(enabled)
+	if antiDieCharAddedConn and not antiDieCharAddedTracked then
+	antiDieCharAddedTracked = true
+	_G.__CrystalTrackConn(antiDieCharAddedConn)
+	end
+	end
+	local antiDieTickAcc = 0
+	_G.__CrystalTrackConn(RunService.Heartbeat:Connect(function(dt)
+	if antiDieStopped then return end
+	antiDieTickAcc = antiDieTickAcc + (dt or 0)
+	-- Refresh source flags infrequently; health recovery stays responsive when enabled.
+	if antiDieTickAcc >= 0.35 then
+	antiDieTickAcc = 0
+	refreshAntiDie()
+	end
+	if not antiDieEnabled then return end
+	local char = Player.Character
+	local hum = char and char.Parent and char:FindFirstChildOfClass("Humanoid")
+	if not hum then return end
+	local entry = antiDieCharConns[char]
+	if not entry or entry.humanoid ~= hum then applyAntiDieToCharacter(char) end
+	if hum.BreakJointsOnDeath then hum.BreakJointsOnDeath = false end
+	if hum:GetStateEnabled(Enum.HumanoidStateType.Dead) then
+	hum:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
+	end
+	if hum.Health <= 0 then hum.Health = hum.MaxHealth end
+	end))
+	end
+
+	FeatureToggles = FeatureToggles or {}
+
+	local toggleStates = {}
+	local transientToggles = {
+	["Aimbot"] = true,
+	["Autoplay"] = true,
+	["Lagger"] = true,
+	}
+	local mobileFeatures = {
+	["Aimbot"] = true,
+	["Drop"] = true,
+	["TP Down"] = true,
+	["Autoplay"] = true,
+	["ESP Players"] = true,
+	["Player Tracers"] = true,
+	}
+	local mobileShortcutStates = {}
+	local mobileBtnPlaced = {}
+	for featName, _ in pairs(mobileFeatures) do
+	mobileShortcutStates[featName] = false
+	mobileBtnPlaced[featName] = true
+	end
+
+	if featureName == "Toggle UI" then
+	bindPill.Visible = true
+	bindPill.Position = UDim2.new(1, -48, 0.5, -10)
+	end
+	local speedValues = {
+	NormalBoost = 59,
+	NormalSteal = 29,
+	LaggerBoost = 40,
+	LaggerSteal = 20,
+	DesyncBoost = 59,
+	DesyncSteal = 29,
+	MobileButtonScale = 1.0,
+	FOV = 90,
+	StretchIntensity = 0.75,
+	CypherAimbotApproachSpeed = 57,
+	AutoTPDownHeight = 20,
+	InfJumpPower = 55,
+	}
+	local customSpeeds = {}
+	local autoStealValues = {
+	Radius      = 65,
+	Duration    = 1.33,
+	}
+	local autoStealMode = "v1"
+	local selectedMode = "Normal"
+	local violetteSkinMode = "1"
+	local batSkinMode = "Default"
+	local batAimbotMode = "BYPASS"
+	_G._AdaptBatMode = "BYPASS"
+	_G._AdaptBatVersion = math.clamp(math.floor(tonumber(_G._AdaptBatVersion) or 1), 1, 3)
+	if _G._AdaptBatMode ~= "NORMAL" then _G._AdaptBatVersion = 1 end
+	local batSkinModeLabels = { ["Default"] = "DEFAULT", ["Abyss Blue"] = "BLUE", ["Venom Green"] = "GREEN", ["Royal Gold"] = "GOLD", ["Velvet Rose"] = "ROSE", ["Crimson Night"] = "CRIMSON", ["RGB"] = "RGB" }
+	local selectedIntroMusicIndex = 1
+	local normalSpeed = 59
+	local carrySpeed = 29
+	local laggerSpeed = 40
+	local speedToggled = false
+	local normalCarryManualOverride, normalCarrySelected = false, false
+	local laggerCarryManualOverride, laggerCarrySelected = false, false
+	local toggleSpeedPair = nil
+	local carrySpeedMode = (_G._RaVeSpeedMethod == "V1") and "v1" or "v2"
+	_G._RaVeSpeedMethod = (_G._RaVeSpeedMethod == "V1") and "V1" or "V2"
+	-- Speed engine chosen by the user: V1 = original velocity logic, V2 = BodyForce logic
+	_G.__SoundSpeedEngine = "V1"
+	local laggerEnabled = false
+	local lastMoveDir = Vector3.new(0, 0, 0)
+	local MOVE_KEYS = {
+	[Enum.KeyCode.W] = true, [Enum.KeyCode.A] = true, [Enum.KeyCode.S] = true, [Enum.KeyCode.D] = true,
+	[Enum.KeyCode.Up] = true, [Enum.KeyCode.Left] = true, [Enum.KeyCode.Down] = true, [Enum.KeyCode.Right] = true,
+	}
+	local _prevSpeed = false
+	local FeatureKeybinds = {
+	SelectNormalMode = nil,
+	SelectLaggerMode = nil,
+	Drop = nil,
+	Autoplay = nil,
+	["Toggle UI"] = nil,
+	["Speed Boost"] = nil,
+	["Aimbot"] = nil,
+	["Carry Speed"] = nil,
+	["TP Bat"] = Enum.KeyCode.P,
+	["TP Down"] = nil,
+	["Auto Left"] = nil,
+	["Auto Right"] = nil,
+	["Insta Reset"] = nil,
+	FuckerToggle = nil,
+	}
+	local listeningBindBtn = nil
+	local listeningFeature = nil
+	local _allBindBtns = {}
+	local _featureToggleMap = {}
+	local toggleVisualUpdaters = {}
+	local toggleStateSetters = {}
+	local ragdollCounterPaused = false
+	local FeaturePostToggle = FeaturePostToggle or {}
+	local FPSLabel = nil
+	local PingLabel = nil
+	local StatsRightFps = nil
+	local StatsRightPing = nil
+	_G = _G or {}
+	_G.__CrystalDropMode = (_G.__CrystalDropMode == "Jump Drop") and "Jump Drop" or "Stand Drop"
+	_G["_SoundHub_UI_Data"] = _G["_SoundHub_UI_Data"] or {}
+	local mobileButtonPositions = {}
+	local quickButtonPositions = {}
+	_G.__CrystalButtonsSize = 1
+	_G.__CrystalGuiScale = 1.10
+	_G.__CrystalButtonsShape = _G.__CrystalButtonsShape or "Circle"
+	_G.__CrystalGuiPositionResetters = {}
+	_G.__CrystalResetButtonPositions = nil
+	_G.__CrystalGuiPositionsReset = false
+	_G.__CrystalRoundPanelBackground = function(image, panel)
+		local mask = Instance.new("CanvasGroup")
+		mask.Name = "RoundedBackgroundMask"
+		mask.Size = UDim2.fromScale(1, 1)
+		mask.Position = UDim2.fromOffset(0, 0)
+		mask.BackgroundTransparency = 1
+		mask.BorderSizePixel = 0
+		mask.GroupTransparency = 0
+		mask.ZIndex = image.ZIndex
+		mask.Parent = panel
+		local panelCorner = panel:FindFirstChildOfClass("UICorner")
+		local corner = Instance.new("UICorner", mask)
+		corner.CornerRadius = panelCorner and panelCorner.CornerRadius or UDim.new(0, 16)
+		local imageCorner = image:FindFirstChildOfClass("UICorner")
+		if imageCorner then imageCorner:Destroy() end
+		image.Parent = mask
+	end
+	_G.__CrystalFramePanelBackground = function(image, index, panel)
+		if not image then return end
+		image.ScaleType = Enum.ScaleType.Crop
+		local idx = tonumber(index) or 1
+		-- Red theme: shift image more to the right in the panel
+		if idx == 1 then
+			image.Size = UDim2.new(1.28, 0, 1, 0)
+			image.Position = UDim2.new(-0.22, 0, 0, 0)
+		else
+			image.Size = UDim2.fromScale(1, 1)
+			image.Position = UDim2.fromScale(0, 0)
+		end
+	end
+	_G.__CrystalApplyMainBgFrame = function(image, index)
+		pcall(_G.__CrystalFramePanelBackground, image, index, nil)
+	end
+
+	_G.__EclipseAddOriginalGui3Title = function(parent, panel)
+	if parent then parent.Text = string.upper(tostring(panel or "Sound")) end
+	end
+
+	local function clampOffsetsInsideViewport(scaleX, offsetX, scaleY, offsetY, width, height, sizeScale)
+	local camera = workspace.CurrentCamera
+	local vs = camera and camera.ViewportSize or Vector2.new(1920, 1080)
+	if vs.X <= 0 or vs.Y <= 0 then return offsetX, offsetY end
+	sizeScale = sizeScale or 1
+	width = width * sizeScale
+	height = height * sizeScale
+	local minX = -vs.X * scaleX
+	local maxX = vs.X * (1 - scaleX) - width
+	local minY = -vs.Y * scaleY
+	local maxY = vs.Y * (1 - scaleY) - height
+	if maxX < minX then maxX = minX end
+	if maxY < minY then maxY = minY end
+	return math.clamp(offsetX, minX, maxX), math.clamp(offsetY, minY, maxY)
+	end
+
+	local function placeInsideViewport(gui, scaleX, offsetX, scaleY, offsetY, sizeScale)
+	local width = gui.Size.X.Offset
+	local height = gui.Size.Y.Offset
+	local x, y = clampOffsetsInsideViewport(scaleX, offsetX, scaleY, offsetY, width, height, sizeScale)
+	gui.Position = UDim2.new(scaleX, x, scaleY, y)
+	return x, y
+	end
+
+	local isScrollDragging = false
+
+	local function attachCleanHubTap(btn, onTap)
+	return false
+	end
+
+	local cleanTapStates = setmetatable({}, { __mode = "k" })
+	_G.__CrystalTrackConn(UserInputService.InputChanged:Connect((function(inp)
+	local states = cleanTapStates[inp]
+	if not states then return end
+	if inp.UserInputType ~= Enum.UserInputType.Touch and inp.UserInputType ~= Enum.UserInputType.MouseMovement then return end
+	for _, state in ipairs(states) do
+	if (inp.Position - state.tapStart).Magnitude > 12 then state.tapMoved = true end
+	end
+	end)))
+	_G.__CrystalTrackConn(UserInputService.InputEnded:Connect(function(inp)
+	local states = cleanTapStates[inp]
+	if not states then return end
+	cleanTapStates[inp] = nil
+	for _, state in ipairs(states) do
+	if not state.tapMoved and not isScrollDragging then
+	local scrollMoved = state.scroll and state.scrollCanvasAtStart
+	and math.abs(state.scroll.CanvasPosition.Y - state.scrollCanvasAtStart) > 5
+	if not scrollMoved then state.callback() end
+	end
+	end
+	end))
+
+	local function connectBtn(btn, callback)
+	if attachCleanHubTap(btn, callback) then return end
+	btn.InputBegan:Connect(function(inp)
+	if inp.UserInputType ~= Enum.UserInputType.Touch and inp.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+	local activeScroll = Scroll
+	local states = cleanTapStates[inp]
+	if not states then states = {}; cleanTapStates[inp] = states end
+	table.insert(states, {
+	tapStart = inp.Position,
+	tapMoved = false,
+	scroll = activeScroll,
+	scrollCanvasAtStart = activeScroll and activeScroll.CanvasPosition.Y or nil,
+	callback = callback,
+	})
+	end)
+	end
+
+	local darkPalette = {
+	["245,250,255"] = Color3.fromRGB(25, 31, 42),
+	["235,245,255"] = Color3.fromRGB(31, 49, 70),
+	["210,230,250"] = Color3.fromRGB(35, 57, 82),
+	["190,220,250"] = Color3.fromRGB(55, 105, 160),
+	["140,190,240"] = Color3.fromRGB(60, 135, 205),
+	["80,160,255"] = Color3.fromRGB(38, 112, 205),
+	["50,110,190"] = Color3.fromRGB(160, 205, 255),
+	["80,130,200"] = Color3.fromRGB(165, 210, 255),
+	["40,80,150"] = Color3.fromRGB(150, 200, 255),
+	["30,90,200"] = Color3.fromRGB(130, 190, 255),
+	["60,120,200"] = Color3.fromRGB(150, 205, 255),
+	["100,140,200"] = Color3.fromRGB(165, 210, 255),
+	}
+	local GUI_WATCH_PROPERTIES = {"BackgroundColor3", "BorderColor3"}
+	local TEXT_COLOR_PROPERTIES = {"BackgroundColor3", "TextColor3", "BorderColor3"}
+	local TEXT_WATCH_PROPERTIES = {"TextColor3", "TextStrokeColor3", "TextStrokeTransparency"}
+	local applyDarkPaletteTo
+	local buttonThemeStates = setmetatable({}, {__mode = "k"})
+	local function applyButtonTheme(instance)
+	local owner = instance
+	while owner and not owner:IsA("GuiButton") and not owner:GetAttribute("CrystalButtonThemeControl") do
+	owner = owner.Parent
+	end
+	if not owner then return end
+	local property = instance:IsA("UIStroke") and "Color"
+		or instance:IsA("UIGradient") and "Color"
+		or instance:IsA("GuiObject") and "BackgroundColor3"
+	if not property then return end
+	local state = buttonThemeStates[instance]
+	if not state then
+	state = {}
+	buttonThemeStates[instance] = state
+	_G.__CrystalTrackConn(instance:GetPropertyChangedSignal(property):Connect(function()
+	applyButtonTheme(instance)
+	end))
+	end
+	if state.busy then return end
+	local current = instance[property]
+	if current == state.applied and state.theme == _G.__CrystalGuiTheme then return end
+	if current ~= state.applied then state.original = current end
+	local theme = _G.__CrystalGuiTheme
+	local function tint(color)
+	if theme ~= "GUI 2" and theme ~= "GUI 3" then return color end
+	local brightness = math.max(color.R, color.G, color.B)
+
+	local dark = theme == "GUI 2" and Color3.fromRGB(12, 24, 42) or Color3.fromRGB(43, 13, 17)
+	local bright = theme == "GUI 2" and Color3.fromRGB(100, 175, 255) or Color3.fromRGB(246, 65, 77)
+	return dark:Lerp(bright, brightness)
+	end
+	local result = state.original
+	if instance:IsA("UIGradient") then
+	if theme == "GUI 2" or theme == "GUI 3" then
+	local points = {}
+	for _, point in ipairs(result.Keypoints) do
+	table.insert(points, ColorSequenceKeypoint.new(point.Time, tint(point.Value)))
+	end
+	result = ColorSequence.new(points)
+	end
+	else
+	result = tint(result)
+	end
+	state.applied = result
+	state.theme = theme
+	if current ~= result then
+	state.busy = true
+	instance[property] = result
+	state.busy = false
+	end
+	end
+	applyDarkPaletteTo = (function(instance)
+	if not instance then return end
+	local colorProperties = nil
+	if instance:IsA("TextLabel") or instance:IsA("TextButton") or instance:IsA("TextBox") then
+	colorProperties = TEXT_COLOR_PROPERTIES
+	elseif instance:IsA("GuiObject") then
+	colorProperties = GUI_WATCH_PROPERTIES
+	end
+	if colorProperties then
+	for _, property in ipairs(colorProperties) do
+	local color = instance[property]
+	local key = string.format("%d,%d,%d", math.floor(color.R * 255 + 0.5), math.floor(color.G * 255 + 0.5), math.floor(color.B * 255 + 0.5))
+	if darkPalette[key] then instance[property] = darkPalette[key] end
+	end
+	end
+	if instance:IsA("UIStroke") then
+	local color = instance.Color
+	local key = string.format("%d,%d,%d", math.floor(color.R * 255 + 0.5), math.floor(color.G * 255 + 0.5), math.floor(color.B * 255 + 0.5))
+	if color.B > color.R + 12 and color.B >= color.G then instance.Color = Color3.fromRGB(0, 0, 0)
+	elseif darkPalette[key] then instance.Color = darkPalette[key] end
+	end
+
+	if not _G.__CrystalModernGuiActive and not instance:GetAttribute("CrystalDarkPaletteWatched") then
+	instance:SetAttribute("CrystalDarkPaletteWatched", true)
+	local function watchProperty(property)
+	_G.__CrystalTrackConn(instance:GetPropertyChangedSignal(property):Connect(function()
+	applyDarkPaletteTo(instance)
+	end))
+	end
+	if instance:IsA("UIStroke") then
+	watchProperty("Color")
+	elseif instance:IsA("GuiObject") then
+	for _, property in ipairs(GUI_WATCH_PROPERTIES) do watchProperty(property) end
+	if instance:IsA("TextLabel") or instance:IsA("TextButton") or instance:IsA("TextBox") then
+	for _, property in ipairs(TEXT_WATCH_PROPERTIES) do watchProperty(property) end
+	end
+	end
+	end
+	applyButtonTheme(instance)
+	end)
+
+	_G.__CrystalThemeRoots = {}
+	local themeWalkCancels = setmetatable({}, { __mode = "k" })
+	_G.__CrystalRegisterThemeRoot = (function(root)
+	if not root then return end
+	for _, savedRoot in ipairs(_G.__CrystalThemeRoots) do
+	if savedRoot == root then return end
+	end
+	table.insert(_G.__CrystalThemeRoots, root)
+	applyDarkPaletteTo(root)
+	if themeWalkCancels[root] then themeWalkCancels[root]() end
+	themeWalkCancels[root] = _G.__CrystalWalkDescendantsBatched(root, applyDarkPaletteTo, function()
+	return root.Parent ~= nil
+	end)
+	_G.__CrystalTrackConn(root.DescendantAdded:Connect(applyDarkPaletteTo))
+	end)
+	_G.__CrystalApplyTheme = (function()
+	for _, root in ipairs(_G.__CrystalThemeRoots) do
+	if root and root.Parent then
+	applyDarkPaletteTo(root)
+	if themeWalkCancels[root] then themeWalkCancels[root]() end
+	themeWalkCancels[root] = _G.__CrystalWalkDescendantsBatched(root, applyDarkPaletteTo, function()
+	return root.Parent ~= nil
+	end)
+	end
+	end
+	end)
+
+_G.__CrystalAddUnifiedPanelShade = function(parent, cornerRadius, zIndex)
+	if not parent then return nil end
+	for _, oldName in ipairs({"UnifiedBackgroundShade", "UnifiedPanelWhiteOutline", "UnifiedPanelWhiteGlow", "UnifiedPanelAccentOutline"}) do
+		local old = parent:FindFirstChild(oldName)
+		if old then old:Destroy() end
+	end
+	local shade = Instance.new("Frame")
+	shade.Name = "UnifiedBackgroundShade"
+	shade.Size = UDim2.fromScale(1, 1)
+	shade.Position = UDim2.fromScale(0, 0)
+	shade.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+	shade.BackgroundTransparency = 0.68
+	shade.BorderSizePixel = 0
+	shade.Active = false
+	shade.ZIndex = zIndex or 1
+	shade.Parent = parent
+	Instance.new("UICorner", shade).CornerRadius = UDim.new(0, cornerRadius or 16)
+	local shadeGradient = Instance.new("UIGradient", shade)
+	shadeGradient.Rotation = 90
+	shadeGradient.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.28),
+		NumberSequenceKeypoint.new(0.55, 0.42),
+		NumberSequenceKeypoint.new(1, 0.56),
+	})
+
+	-- Match AmbitiousTest's crisp purple outline (no white edge or glow).
+	local outline = Instance.new("UIStroke")
+	outline.Name = "UnifiedPanelAccentOutline"
+	outline.Color = Color3.fromRGB(126, 71, 190)
+	outline.Thickness = 1.4
+	outline.Transparency = 0.32
+	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	outline.LineJoinMode = Enum.LineJoinMode.Round
+	outline.Parent = parent
+	return shade
+end
+
+
+	local gamepadInputTypes = {
+	[Enum.UserInputType.Gamepad1] = true,
+	[Enum.UserInputType.Gamepad2] = true,
+	[Enum.UserInputType.Gamepad3] = true,
+	[Enum.UserInputType.Gamepad4] = true,
+	[Enum.UserInputType.Gamepad5] = true,
+	[Enum.UserInputType.Gamepad6] = true,
+	[Enum.UserInputType.Gamepad7] = true,
+	[Enum.UserInputType.Gamepad8] = true,
+	}
+
+	local function isBindableInput(input)
+	return input
+	and input.KeyCode
+	and input.KeyCode ~= Enum.KeyCode.Unknown
+	and (input.UserInputType == Enum.UserInputType.Keyboard or gamepadInputTypes[input.UserInputType])
+	end
+
+	local function isClearKeybindInput(input)
+	return input
+	and input.UserInputType == Enum.UserInputType.Keyboard
+	and input.KeyCode == Enum.KeyCode.RightControl
+	end
+
+	local mouseButtonMap = {}
+	local mouseButtonDisplay = {
+	["MB3"] = "Mouse3",
+	}
+	pcall(function() mouseButtonMap[Enum.UserInputType.MouseButton3] = "MB3" end)
+	local function isMouseSideButton(input)
+	return input and mouseButtonMap[input.UserInputType] ~= nil
+	end
+	local function getMouseButtonBind(input)
+	return mouseButtonMap[input.UserInputType]
+	end
+
+	local function keybindDisplayName(key)
+	if not key then return "-" end
+	if type(key) == "string" then return mouseButtonDisplay[key] or key end
+	return tostring(key):match("KeyCode%.(.+)") or tostring(key)
+	end
+
+	local VIOLETTE_SKIN_SETS = {
+	["1"] = {
+		displayName = "PURPLE", hats = "1744060292,439945661,1125510,1029025", hair = "",
+		headless = true, korblox = "Right",
+		accessories = {1744060292, 439945661, 1125510, 1029025, 11748356, 8465506143, 11444217173},
+		clothing = {7424637509, 7689651773},
+	},
+	["2"] = {
+		displayName = "BLUE", hats = "74891470",
+		hair = "16630147,6346833550,6594911228,6594919952,6823338112,7097747842",
+		headless = true, korblox = "Right",
+		accessories = {74891470, 16630147, 6346833550, 6594911228, 6594919952, 6823338112, 7097747842},
+		clothing = {18423061209, 18423154566},
+	},
+	["3"] = {
+		displayName = "RED", hats = "215718515,439945661", hair = "7183785281",
+		headless = true, korblox = "Right",
+		accessories = {215718515, 439945661, 7183785281},
+		clothing = {15998365201, 7689651773},
+	},
+	["4"] = {
+		displayName = "BLACK", hats = "10159600649,439946249,17798262442,92482095662016",
+		hair = "139101716417676", headless = true, korblox = "Right",
+		accessories = {10159600649, 439946249, 17798262442, 92482095662016, 139101716417676, 12490213797},
+		clothing = {18766106994, 13925390578},
+	},
+	["5"] = {
+		displayName = "GREEN", hats = "553970961,1744060292", hair = "93268856876777",
+		headless = true, korblox = "Right",
+		accessories = {553970961, 1744060292, 93268856876777},
+		clothing = {9478068776, 6348682339},
+	},
+	["6"] = {
+		displayName = "WHITE",
+		hats = "74891470,215718515,439945661,1016143686,1744060292,10159600649,89012651581593,88365652378427",
+		hair = "126447390530523", headless = true, korblox = "Right",
+		accessories = {74891470, 215718515, 439945661, 1016143686, 1744060292, 10159600649, 89012651581593, 126447390530523},
+		clothing = {88032876921227, 108259950755140},
+	},
+	-- Skins ported from Rival Hub.
+	["7"] = {
+		displayName = "ALIEN",
+		headless = true,
+		accessories = {115566893133129, 103980259507115, 109790632200416, 112532740065682, 120301257476322, 10997283529, 125085889448130},
+	},
+	-- Outfit packs imported from the VX7 script.
+
+	["8"] = {
+		displayName = "OUTFIT",
+		accessories = {115566893133129, 103980259507115, 109790632200416, 112532740065682, 120301257476322, 125157548394108, 123231522991173, 74827642361405},
+	},
+	["9"] = {
+		displayName = "OUTFIT 2",
+		face = 86109936998865,
+		scales = {HeightScale = 1, WidthScale = 0.85, DepthScale = 0.88, HeadScale = 0.95, BodyTypeScale = 1, ProportionScale = 0.85},
+		accessories = {115566893133129, 103980259507115, 109790632200416, 112532740065682, 120301257476322, 136644276218918, 132022106987543, 131740907052260},
+	},
+	["10"] = {
+		displayName = "OUTFIT 3",
+		headless = true,
+		accessories = {115566893133129, 103980259507115, 109790632200416, 112532740065682, 120301257476322, 119331031817124, 84952305140948},
+	},
+	["11"] = {
+		displayName = "OUTFIT 4",
+		headless = true,
+		accessories = {115566893133129, 103980259507115, 109790632200416, 112532740065682, 120301257476322, 18902416696, 17739456422, 116750288839357, 12842417046, 122223069519702},
+	},
+	["12"] = {
+		displayName = "OUTFIT 5",
+		accessories = {13935333090, 16110951997, 10632503818},
+	},
+	["13"] = {
+		displayName = "OUTFIT 6",
+		headless = true,
+		accessories = {74891470, 4390891467, 91274263831244, 128424248603010, 91151766440767, 17044638424},
+	},
+	["14"] = {
+		displayName = "RIVAL",
+		headless = true,
+		korblox = "Right",
+		accessories = {76479271580913, 1402432199, 140627490971265, 128912609563885, 17449551560, 5796531729, 139607718},
+	},
+	["15"] = {
+		displayName = "NEW SKIN",
+		headless = true,
+		korblox = "Right",
+		accessories = {70414871864071, 14863917259, 133498027006138, 82277826177074},
+	},
+	["16"] = {
+		displayName = "OUTFIT 1",
+		korblox = "Right",
+		accessories = {10159600649},
+		clothing = {9683332638, 93182020184041},
+	},
+	["17"] = {
+		displayName = "OUTFIT 2 CLASSIC",
+		korblox = "Right",
+		accessories = {1744060292},
+		clothing = {9683332638, 93182020184041},
+	},
+
+
+}
+local function getVioletteSkinSet(mode)
+	return VIOLETTE_SKIN_SETS[tostring(mode or "1")]
+end
+local function refreshVioletteSkinCatalog()
+	local activeSets = {}
+	local order = {}
+	for key, skin in pairs(VIOLETTE_SKIN_SETS) do
+		activeSets[key] = skin
+		table.insert(order, key)
+	end
+	table.sort(order, function(a, b)
+		return (tonumber(a) or math.huge) < (tonumber(b) or math.huge)
+	end)
+	_G._KawatanSkinSets = activeSets
+	_G._KawatanSkinSetOrder = order
+	return activeSets
+end
+refreshVioletteSkinCatalog()
+_G.__CrystalHalloweenVioletteSkinSets = {}
+_G._KawatanSkinColor = _G._KawatanSkinColor or "1"
+	do
+		local assetProperties = {
+			[11] = "Shirt", [12] = "Pants", [2] = "GraphicTShirt",
+			[8] = "HatAccessory", [41] = "HairAccessory", [42] = "FaceAccessory",
+			[43] = "NeckAccessory", [44] = "ShouldersAccessory", [45] = "FrontAccessory",
+			[46] = "BackAccessory", [47] = "WaistAccessory", [64] = "TShirtAccessory",
+			[65] = "ShirtAccessory", [66] = "PantsAccessory", [67] = "JacketAccessory",
+			[68] = "SweaterAccessory", [69] = "ShortsAccessory", [70] = "LeftShoeAccessory",
+			[71] = "RightShoeAccessory", [72] = "DressSkirtAccessory",
+		}
+		local function addPreviewAsset(description, assetId)
+			local ok, info = pcall(function()
+				return game:GetService("MarketplaceService"):GetProductInfo(assetId, Enum.InfoType.Asset)
+			end)
+			if not ok or not info then return end
+			local property = assetProperties[tonumber(info.AssetTypeId)]
+			if not property then return end
+			if property == "Shirt" or property == "Pants" or property == "GraphicTShirt" then
+				pcall(function() description[property] = assetId end)
+			else
+				local current = ""
+				pcall(function() current = tostring(description[property] or "") end)
+				pcall(function() description[property] = current == "" and tostring(assetId) or (current .. "," .. tostring(assetId)) end)
+			end
+		end
+		_G._KawatanBuildSetDescription = function(setName)
+			local skin = getVioletteSkinSet(setName)
+			if not skin then return nil end
+			local base
+			pcall(function()
+				local hum = Player.Character and Player.Character:FindFirstChildOfClass("Humanoid")
+				if hum then base = hum:GetAppliedDescription() end
+			end)
+			local description = base and base:Clone() or Instance.new("HumanoidDescription")
+			for _, property in ipairs({"HatAccessory", "HairAccessory", "FaceAccessory", "NeckAccessory", "ShouldersAccessory", "FrontAccessory", "BackAccessory", "WaistAccessory", "ShirtAccessory", "PantsAccessory", "JacketAccessory", "SweaterAccessory", "ShortsAccessory", "TShirtAccessory", "DressSkirtAccessory"}) do pcall(function() description[property] = "" end) end
+			pcall(function() description.Shirt = 0; description.Pants = 0; description.GraphicTShirt = 0 end)
+			pcall(function()
+				description.HatAccessory = skin.hats or ""
+				description.HairAccessory = skin.hair or ""
+				if skin.head then description.Head = skin.head end
+				if skin.face then description.Face = skin.face end
+				for property, value in pairs(skin.scales or {}) do description[property] = value end
+			end)
+			for _, id in ipairs(skin.accessories or {}) do addPreviewAsset(description, id) end
+			for _, id in ipairs(skin.clothing or {}) do addPreviewAsset(description, id) end
+			return description
+		end
+	end
+
+	local toggleDefaults = {}
+	toggleDefaults["Intro Skip"] = false
+	toggleDefaults["Inf Jump"] = false
+	toggleDefaults["TP Down"] = false
+	toggleDefaults["Auto TP Down"] = false
+	toggleDefaults["Anti Ragdoll"] = false
+toggleDefaults["Ragdoll TP"] = false
+toggleDefaults["Anti Void"] = false
+	_G.__CrystalPanelScales = type(_G.__CrystalPanelScales) == "table" and _G.__CrystalPanelScales or { Bypass = 1, Lagger = 1, AntiLose = 1 }
+	_G.__CrystalPanelsLocked = _G.__CrystalPanelsLocked == true
+	toggleDefaults["Anti Anti Lose"] = false
+	toggleDefaults["No Player Collision"] = false
+	toggleDefaults["Ragdoll Counter"] = false
+	toggleDefaults["Medusa Counter"] = false
+	toggleDefaults["Medusa Range Circle"] = false
+	toggleDefaults["Anti Bat"] = false
+	toggleDefaults["White Tools"] = false
+	toggleDefaults["Aimbot"] = false
+	toggleDefaults["Mirror TP"] = false
+	toggleDefaults["Autoplay"] = false
+	toggleDefaults["Drop"] = false
+	toggleDefaults["auto steal"] = false
+	toggleDefaults["Steal Bar"] = true
+	toggleDefaults["ESP Players"] = false
+	toggleDefaults["Player Tracers"] = false
+	toggleDefaults["Skeleton ESP"] = false
+	toggleDefaults["Show Buttons"] = false
+	toggleDefaults["Lock Panel Positions"] = false
+	_G.__CrystalHiddenQuickButtons = type(_G.__CrystalHiddenQuickButtons) == "table" and _G.__CrystalHiddenQuickButtons or {}
+	toggleDefaults["Lock Buttons"] = false
+	toggleDefaults["Show FPS"] = false
+	toggleDefaults["FPS Boost"] = false
+	toggleDefaults["Anti Lag"] = false
+	toggleDefaults["Potato Graphics"] = false
+	toggleDefaults["Vivid Graphics"] = false
+	toggleDefaults["X-Ray"] = false
+	toggleDefaults["Lagger"] = false
+	toggleDefaults["Speed Boost"] = false
+	toggleDefaults["Toggle UI"] = true
+	toggleDefaults["Auto Steal Speed"] = false
+	toggleDefaults["Auto Carry Speed"] = false
+	toggleDefaults["Carry Speed"] = false
+	toggleDefaults["Unwalk"] = false
+	toggleDefaults["Harder Hit Anim"] = false
+	toggleDefaults["Animations"] = false
+	toggleDefaults["Custom FOV"] = false
+	toggleDefaults["Custom Font"] = true
+toggleDefaults["Motion Blur"] = false
+	toggleDefaults["Stretchz Res"] = false
+	toggleDefaults["Sky Changer"] = false
+	toggleDefaults["Violette Custom Skins"] = false
+	toggleDefaults["Sound Skin"] = false
+	toggleDefaults["Headless Visual"] = false
+	toggleDefaults["Korblox Visual"] = false
+	toggleDefaults["Halloween Mode"] = false
+	toggleDefaults["Anti Die"] = false
+	for k, v in pairs(toggleDefaults) do toggleStates[k] = v end
+
+	local lastSavedConfigData = nil
+	local pendingConfigData = nil
+	local configSaveGeneration = 0
+	local function flushConfig(data)
+	if not data or data == lastSavedConfigData then return end
+	pcall(writefile, CONFIG_FILE, data)
+	lastSavedConfigData = data
+	end
+	local function saveConfig()
+	local lines = {}
+	for name, state in pairs(toggleStates) do
+	if not transientToggles[name] then
+	table.insert(lines, "T:" .. name .. "=" .. tostring(state))
+	end
+	end
+	for name, state in pairs(mobileShortcutStates) do
+	table.insert(lines, "S:" .. name .. "=" .. tostring(state))
+	end
+	for name, state in pairs(mobileBtnPlaced) do
+	table.insert(lines, "B:" .. name .. "=" .. tostring(state))
+	end
+	for k, v in pairs(speedValues) do
+	table.insert(lines, "V:" .. k .. "=" .. tostring(v))
+	end
+	for k, v in pairs(autoStealValues) do
+	table.insert(lines, "A:" .. k .. "=" .. tostring(v))
+	end
+	for _, cs in ipairs(customSpeeds) do
+	table.insert(lines, "C:" .. cs.name .. "=" .. cs.boost .. "," .. cs.steal)
+	end
+	if _G.__SoundHub_Anims then
+	for k, v in pairs(_G.__SoundHub_Anims) do
+	table.insert(lines, "N:" .. k .. "=" .. v)
+	end
+	end
+	table.insert(lines, "M:selectedMode=" .. selectedMode)
+	table.insert(lines, "M:normalCarryManual=" .. tostring(normalCarryManualOverride))
+	table.insert(lines, "M:normalCarrySelected=" .. tostring(normalCarrySelected))
+	table.insert(lines, "M:laggerCarryManual=" .. tostring(laggerCarryManualOverride))
+	table.insert(lines, "M:laggerCarrySelected=" .. tostring(laggerCarrySelected))
+	table.insert(lines, "M:optimizerMode=" .. tostring(_G.__optimizerMode or "Ultra"))
+	table.insert(lines, "M:autoplayMode=Semi")
+	table.insert(lines, "M:skyIndex=" .. (tostring(_G.__skyGetIndex and _G.__skyGetIndex() or 1)))
+	table.insert(lines, "M:skyMode=" .. tostring(_G.__CrystalSkyChangerMode or "blue"))
+	table.insert(lines, "M:violetteSkinMode=" .. tostring(violetteSkinMode))
+table.insert(lines, "M:batSkinMode=" .. tostring(batSkinMode or "Default"))
+table.insert(lines, "M:batAimbotMode=" .. ((_G._AdaptBatMode == "BYPASS") and "BYPASS" or "NORMAL"))
+table.insert(lines, "M:batAimbotVersion=" .. tostring(math.clamp(math.floor(tonumber(_G._AdaptBatVersion) or 1), 1, 3)))
+	table.insert(lines, "M:katanaIndex=" .. (tostring(_G.__katanaGetIndex and _G.__katanaGetIndex() or 1)))
+	table.insert(lines, "M:autoStealMode=" .. tostring(autoStealMode or "v1"))
+	table.insert(lines, "M:speedMethod=AUTO")
+	table.insert(lines, "M:speedEngine=V1")
+	table.insert(lines, "M:carrySpeedMode=v2")
+	table.insert(lines, "M:autoCarryMode=" .. ((_G.__SoundAutoCarryMode == "SOFT") and "SOFT" or "NORMAL"))
+	table.insert(lines, "M:dropMode=" .. ((_G.__CrystalDropMode == "Jump Drop") and "Jump Drop" or "Stand Drop"))
+	table.insert(lines, "M:infJumpMode=" .. (_G.__CrystalInfJumpMode or "manual"))
+	table.insert(lines, "M:panelVisible=" .. tostring(_G.__CrystalPanelVisible ~= false))
+	table.insert(lines, "M:tabPosition=" .. tostring(_G.__CrystalTabPosition or "Top"))
+	table.insert(lines, "M:batVersion=" .. tostring(math.clamp(math.floor(tonumber(_G.__batVersion) or 1), 1, 2)))
+	table.insert(lines, "M:buttonsSize=" .. tostring(_G.__CrystalButtonsSize or 1))
+	table.insert(lines, "M:buttonsShape=" .. tostring(_G.__CrystalButtonsShape or "Circle"))
+	table.insert(lines, "M:tpBatV2Distance=3")
+	if _G.__CrystalAnimationPreset then
+	table.insert(lines, "M:animationPreset=" .. tostring(_G.__CrystalAnimationPreset))
+	end
+	table.insert(lines, "M:animationPackIndex=" .. tostring(math.clamp(math.floor(tonumber(_G.__CrystalAnimationPackIndex) or 1), 1, 13)))
+	local animationConfigIds = type(_G.__CrystalCustomAnimationIds) == "table" and _G.__CrystalCustomAnimationIds or {}
+	for _, animationSlot in ipairs({"idle", "walk", "run", "jump", "fall"}) do
+		table.insert(lines, "M:animationCustom_" .. animationSlot .. "=" .. tostring(animationConfigIds[animationSlot] or ""))
+	end
+	table.insert(lines, "M:guiTheme=" .. tostring(_G.__CrystalGuiTheme or "GUI 1"))
+	table.insert(lines, "M:customFont=" .. tostring(_G.CrystalFontChoice or "Default"))
+	table.insert(lines, "M:themePrimary=" .. (_G.__CrystalThemePrimary or "BLACK"))
+	table.insert(lines, "M:themeSecondary=" .. (_G.__CrystalThemeSecondary or "BLUE"))
+	table.insert(lines, "M:autoGrabExpanded=" .. tostring(_G["_SoundHub_UI_AutoGrabExpanded"] ~= false))
+	table.insert(lines, "M:autoGrabBarScale=" .. tostring(_G["_SoundHub_UI_AutoGrabBarScale"] or 1))
+	table.insert(lines, "M:autoGrabBarStyle=" .. tostring(_G["_SoundHub_UI_AutoGrabBarStyle"] or "4"))
+	table.insert(lines, "M:autoStealUiV1=" .. tostring(_G["_SoundHub_UI_AutoGrabSkin"] or "V1"))
+	table.insert(lines, "M:purpleTitle=" .. ((_G["_SoundHub_UI_PurpleTitle"] == "New") and "New" or "Default"))
+	table.insert(lines, "M:titleAzure=" .. ((_G["_SoundHub_UI_TitleVariant_azure"] == "V2") and "V2" or "V1"))
+	table.insert(lines, "M:titleGreen=" .. ((_G["_SoundHub_UI_TitleVariant_green"] == "V2") and "V2" or "V1"))
+	table.insert(lines, "M:titleHalloween=" .. ((_G["_SoundHub_UI_TitleVariant_halloween"] == "V2") and "V2" or "V1"))
+	for feat, key in pairs(FeatureKeybinds) do
+	if key then
+	local keyName
+	if type(key) == "string" then
+	keyName = key
+	else
+	keyName = tostring(key):match("KeyCode%.(.+)") or tostring(key)
+	end
+	table.insert(lines, "K:" .. feat .. "=" .. keyName)
+	end
+	end
+	if _G["_SoundHub_UI_MenuPos"] then
+	local pos = _G["_SoundHub_UI_MenuPos"]
+	if pos.x and pos.y then
+	table.insert(lines, "P:menuPos=" .. math.floor(pos.x) .. "," .. math.floor(pos.y))
+	end
+	end
+	table.insert(lines, "M:introMusicIndex=" .. tostring(selectedIntroMusicIndex))
+	table.insert(lines, "M:bgIndex=" .. tostring(_G["_SoundHub_UI_BgIndex"] or 1))
+	do
+		local ps = type(_G.__CrystalPanelScales) == "table" and _G.__CrystalPanelScales or {}
+		table.insert(lines, "M:panelScaleBypass=" .. tostring(ps.Bypass or 1))
+		table.insert(lines, "M:panelScaleLagger=" .. tostring(ps.Lagger or 1))
+		table.insert(lines, "M:panelScaleAntiLose=" .. tostring(ps.AntiLose or 1))
+	end
+	table.insert(lines, "M:panelsLocked=" .. tostring(_G.__CrystalPanelsLocked == true))
+	if typeof(_G.__CrystalQuickPanelOrigin) == "Vector2" then table.insert(lines, "M:quickPanelPos=" .. math.floor(_G.__CrystalQuickPanelOrigin.X) .. "," .. math.floor(_G.__CrystalQuickPanelOrigin.Y)) end
+	table.insert(lines, "M:quickPanel=" .. tostring(_G.__CrystalQuickPanel == true))
+	table.insert(lines, "M:quickBgIndex=" .. tostring(tonumber(_G.__CrystalQuickBgIndex) or 1))
+	local hiddenQB = _G.__CrystalHiddenQuickButtons
+	if type(hiddenQB) == "table" then
+		local parts = {}
+		for name, hid in pairs(hiddenQB) do if hid then table.insert(parts, tostring(name)) end end
+		table.sort(parts)
+		if #parts > 0 then table.insert(lines, "M:hiddenQuickButtons=" .. table.concat(parts, ",")) end
+		if hiddenQB["AUTO PLAY"] == false then table.insert(lines, "M:shownQuickDefaultOff=AUTO PLAY") end
+		if hiddenQB["CUSTOM SPEED"] == false then table.insert(lines, "M:shownQuickDefaultOff2=CUSTOM SPEED") end
+	end
+	table.insert(lines, "M:colorTheme=" .. tostring(_G["_SoundHub_UI_ColorTheme"] or "azure"))
+	table.insert(lines, "M:bgPicked=" .. ((_G["_SoundHub_UI_BgPicked"] == true) and "1" or "0"))
+	table.insert(lines, "M:bgUserPicked=" .. ((_G["_SoundHub_UI_BgUserPicked"] == true) and "1" or "0"))
+	table.insert(lines, "M:menuUi=" .. tostring(_G["_SoundHub_UI_MenuUi"] or "1"))
+	if _G.__toggleBtn then
+	table.insert(lines, "P:toggleBtn=" .. math.floor(_G.__toggleBtn.Position.X.Offset) .. "," .. math.floor(_G.__toggleBtn.Position.Y.Offset))
+	end
+
+	for name, pos in pairs(mobileButtonPositions) do
+	if pos.x and pos.y then
+	local extra = ""
+	if pos.xs and pos.ys then extra = ":" .. pos.xs .. ":" .. pos.ys end
+	table.insert(lines, "P:mobileBtn_" .. name .. "=" .. math.floor(pos.x) .. "," .. math.floor(pos.y) .. extra)
+	end
+	end
+	for name, pos in pairs(quickButtonPositions) do
+	if pos.x and pos.y then
+	table.insert(lines, "P:quickBtn_" .. name .. "=" .. math.floor(pos.x) .. "," .. math.floor(pos.y))
+	end
+	end
+	if _G["_SoundHub_UI_SpeedFramePos"] then
+	local pos = _G["_SoundHub_UI_SpeedFramePos"]
+	if pos.x and pos.y then
+	table.insert(lines, "P:speedFrame=" .. math.floor(pos.x) .. "," .. math.floor(pos.y))
+	end
+	end
+	if _G["_SoundHub_EnemyWidget_SaveHook"] then pcall(_G["_SoundHub_EnemyWidget_SaveHook"]) end
+	if _G["_SoundHub_UI_EnemyWidgetPos"] then
+	local pos = _G["_SoundHub_UI_EnemyWidgetPos"]
+	if pos.x and pos.y then
+	table.insert(lines, "P:enemyWidget=" .. math.floor(pos.x) .. "," .. math.floor(pos.y))
+	end
+	end
+	if _G["_SoundHub_UI_AutoGrabBarPos"] then
+	local pos = _G["_SoundHub_UI_AutoGrabBarPos"]
+	if pos.x and pos.y then
+	table.insert(lines, "P:autoGrabBar=" .. math.floor(pos.x) .. "," .. math.floor(pos.y))
+	end
+	end
+	if _G["_SoundHub_UI_AutoGrabBarSize"] then
+	table.insert(lines, "P:autoGrabBarSize=" .. tostring(_G["_SoundHub_UI_AutoGrabBarSize"]))
+	end
+	if _G["_SoundHub_UI_ModernMiniPos"] then
+	local pos = _G["_SoundHub_UI_ModernMiniPos"]
+	if pos.x and pos.y then table.insert(lines, "P:modernMini=" .. math.floor(pos.x) .. "," .. math.floor(pos.y)) end
+	end
+	local data = table.concat(lines, "\n")
+	if data == lastSavedConfigData or data == pendingConfigData then return end
+	pendingConfigData = data
+	_G["_SoundHub_UI_Data"] = data
+	configSaveGeneration = configSaveGeneration + 1
+	local generation = configSaveGeneration
+
+	task.delay(0.2, function()
+	if generation ~= configSaveGeneration or pendingConfigData ~= data then return end
+	pendingConfigData = nil
+	flushConfig(data)
+	end)
+	end
+	_G.__CrystalTrackStopper(function()
+	if pendingConfigData then flushConfig(pendingConfigData); pendingConfigData = nil end
+	end)
+
+	local function deactivateOtherAimbots(keepName)
+	local changed = false
+	for _, name in ipairs({ "Aimbot", "TP Bat" }) do
+	if name ~= keepName and name ~= "TP Bat" and toggleStates[name] then
+	toggleStates[name] = false
+	changed = true
+	local setter = toggleStateSetters[name]
+	if setter then pcall(setter, false) end
+	if FeaturePostToggle[name] then pcall(FeaturePostToggle[name], false) end
+	end
+	end
+	if changed then saveConfig() end
+	end
+
+	local function deactivateBatExclusive(keepName)
+	local changed = false
+	for _, name in ipairs({ "Aimbot", "TP Bat" }) do
+	if name ~= keepName and name ~= "TP Bat" and toggleStates[name] then
+	toggleStates[name] = false
+	changed = true
+	local setter = toggleStateSetters[name]
+	if setter then pcall(setter, false) end
+	if FeaturePostToggle[name] then pcall(FeaturePostToggle[name], false) end
+	end
+	end
+	if changed then saveConfig() end
+	end
+	_G.__deactivateBatExclusive = deactivateBatExclusive
+
+	local function loadConfig()
+	local data = nil
+	local ok, result = pcall(readfile, CONFIG_FILE)
+	if ok and result and #result > 0 then
+	data = result
+	elseif _G["_SoundHub_UI_Data"] and #_G["_SoundHub_UI_Data"] > 0 then
+	data = _G["_SoundHub_UI_Data"]
+	end
+	if not data then return end
+	for line in data:gmatch("[^\n]+") do
+	local prefix = line:sub(1, 2)
+	local rest = line:sub(3)
+	local k, v = rest:match("([^=]+)=(.+)")
+	if k and v then
+	k = k:match("^%s*(.-)%s*$")
+	v = v:match("^%s*(.-)%s*$")
+	if prefix == "T:" and k == "Animaciones" then k = "Animations" end
+	if prefix == "T:" and toggleStates[k] ~= nil and not transientToggles[k] then
+	toggleStates[k] = (v == "true")
+	elseif prefix == "S:" then
+	mobi
+... (790 KB left)
